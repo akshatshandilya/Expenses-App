@@ -4,6 +4,7 @@ import {platform} from '../../src/native/platform.js';
 import {loadState,saveState,flushState,_resetForTests} from '../../src/data/storage.js';
 import {encryptBackup,decryptBackup,validateData} from '../../src/core/backup.js';
 import {S,replaceState,blank} from '../../src/data/state.js';
+import {MAX_MONEY} from '../../src/core/money.js';
 
 const mkState=n=>({v:1,onboarded:true,theme:'system',houses:[],lock:{on:false,timeout:30},cats:blank().cats,records:Array.from({length:n},(_,i)=>({id:'r'+i,cat:'water',date:'2026-10-01',amountP:6000,notes:'',ts:1})),dist:[],prices:{},kmCost:'',mon:'2026-10'});
 async function fresh(){_resetForTests();await platform.setSecret('dk','');}
@@ -58,8 +59,20 @@ test('backup routes are optional for legacy files but validated when present',()
   assert.match(validateData(data),/fixed Others route/);
 });
 test('backup validation accepts tenant rosters and rejects malformed tenant data',()=>{
-  const data={app:'expenses',v:1,data:Object.assign(blank(),{houses:[{id:'h1',name:'Main house',rentDir:'received',tenants:[{name:'Asha Rao',agStart:'2026-01-01',agEnd:'2026-12-31',rentAmountP:12000000,dueBy:'custom',dueDay:12,reminder:['1day','custom'],reminderDay:11},{name:'Ben Singh',rentAmountP:7000000,dueBy:'seventh'}]},{id:'h2',name:'Paying house',rentDir:'paid',rentAmountP:1500000,dueBy:'first'}],records:[{id:'r1',cat:'rent',dir:'received',date:'2026-10-01',period:'2026-10',amountP:120000,tenant:'Asha Rao'}]})};
+  const data={app:'expenses',v:1,data:Object.assign(blank(),{houses:[{id:'h1',name:'Main house',rentDir:'received',tenants:[{name:'Asha Rao',agStart:'2026-01-01',agEnd:'2026-12-31',rentAmountP:12000000,advancePaidP:2500000,advancePaidOn:'2026-03-15',dueBy:'custom',dueDay:12,reminder:['1day','custom'],reminderDay:11},{name:'Ben Singh',rentAmountP:7000000,dueBy:'seventh'}]},{id:'h2',name:'Paying house',rentDir:'paid',rentAmountP:1500000,advancePaidP:500000,advancePaidOn:'2026-02-01',dueBy:'first'}],records:[{id:'r1',cat:'rent',dir:'received',date:'2026-10-01',period:'2026-10',amountP:120000,tenant:'Asha Rao'}]})};
   assert.equal(validateData(data),null);
+  data.data.houses[1].advancePaidP=0;
+  assert.match(validateData(data),/house advance paid amount in the backup is not valid/);
+  data.data.houses[1].advancePaidP=500000;
+  data.data.houses[0].tenants[0].advancePaidP=MAX_MONEY+1;
+  assert.match(validateData(data),/house advance paid amount in the backup is not valid/);
+  data.data.houses[0].tenants[0].advancePaidP=2500000;
+  data.data.houses[1].advancePaidOn='not-a-date';
+  assert.match(validateData(data),/house advance paid date in the backup is not valid/);
+  data.data.houses[1].advancePaidOn='2026-02-01';
+  data.data.houses[0].tenants[0].advancePaidOn='not-a-date';
+  assert.match(validateData(data),/house advance paid date in the backup is not valid/);
+  data.data.houses[0].tenants[0].advancePaidOn='2026-03-15';
   data.data.houses[0].tenants[0].reminderDay=12;
   assert.match(validateData(data),/payment due day/);
   data.data.houses[0].tenants[0].reminderDay=11;

@@ -58,6 +58,10 @@ export function validateData(d){
   const validDue=x=>(x.dueBy===undefined||['first','seventh','custom'].includes(x.dueBy))&&
     (x.dueDay===undefined||x.dueDay===null||(Number.isInteger(x.dueDay)&&x.dueDay>=1&&x.dueDay<=31))&&
     (x.dueBy!=='custom'||(Number.isInteger(x.dueDay)&&x.dueDay>=1&&x.dueDay<=31));
+  const validOptionalAmount=value=>value===undefined||value===null||(Number.isInteger(value)&&value>0&&value<=MAX_MONEY);
+  if(Array.isArray(x.houses)&&x.houses.some(h=>!validOptionalAmount(h.advancePaidP)||Array.isArray(h.tenants)&&h.tenants.some(t=>typeof t!=='string'&&!validOptionalAmount(t.advancePaidP))))return 'A house advance paid amount in the backup is not valid.';
+  const validOptionalDate=value=>value===undefined||value===null||value===''||validDate(value);
+  if(Array.isArray(x.houses)&&x.houses.some(h=>!validOptionalDate(h.advancePaidOn)||Array.isArray(h.tenants)&&h.tenants.some(t=>typeof t!=='string'&&!validOptionalDate(t.advancePaidOn))))return 'A house advance paid date in the backup is not valid.';
   if(Array.isArray(x.houses)&&x.houses.some(h=>
     (h.rentAmountP!==undefined&&h.rentAmountP!==null&&(!Number.isInteger(h.rentAmountP)||h.rentAmountP<=0||h.rentAmountP>MAX_MONEY))||
     !validDue(h)||!validReminder(h,'',dueDayFor(h))||(Array.isArray(h.tenants)&&h.tenants.some(t=>typeof t!=='string'&&(!validDue(t)||!validReminder(t,'',dueDayFor(t)))))))return 'A house rent amount or payment due day in the backup is not valid.';

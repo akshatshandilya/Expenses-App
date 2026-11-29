@@ -24,10 +24,11 @@ ok('Rent Received switcher changes the selected direction',await page.locator('[
 await page.click('[data-act=rentDir][data-v=paid]');
 ok('Rent Paid opens house filters and has no current-month log button',await screen().then(t=>t.includes('All houses')&&!t.includes('Log rent in advance')));
 await page.click('[data-act=houses]');await page.click('[data-act=addHouse]');
-await page.fill('#f_name','Hillview Apartment');await page.fill('#f_addr','12 Hillview Road');await page.fill('#f_rentAmount','8700');
+await page.fill('#f_name','Hillview Apartment');await page.fill('#f_addr','12 Hillview Road');await page.fill('#f_rentAmount','8700');await page.fill('#f_advancePaid','15000');await page.fill('#f_advancePaidOn','2026-03-15');
 await page.selectOption('#f_dueBy','custom');await page.fill('#f_dueDay','12');await page.click('[data-act=saveForm]');
 const paidHouse=await page.evaluate(()=>window.__t.S.houses.find(h=>h.name==='Hillview Apartment'));
-ok('Paying house saves monthly rent and custom due day',!!paidHouse&&paidHouse.rentAmountP===870000&&paidHouse.dueBy==='custom'&&paidHouse.dueDay===12);
+ok('Paying house saves monthly rent, one-time advance, its date and custom due day',!!paidHouse&&paidHouse.rentAmountP===870000&&paidHouse.advancePaidP===1500000&&paidHouse.advancePaidOn==='2026-03-15'&&paidHouse.dueBy==='custom'&&paidHouse.dueDay===12);
+ok('Settings Houses list shows the paid house advance and date',await screen().then(t=>t.includes('Advance paid ₹15,000 on 15/03/2026')));
 await page.click('[data-act=back]');await page.click('[data-act=rentHouse][data-id="'+paidHouse.id+'"]');
 ok('selected Rent Paid house shows its payment due card and custom due day',await screen().then(t=>t.includes('Payment due')&&t.includes('₹8,700')&&t.includes('12th of every month')));
 ok('new Rent Paid cards default to off',await page.locator('[data-act=rentToggle]').isChecked().then(v=>!v));
@@ -61,10 +62,11 @@ await page.click('[data-act=mon][data-d="-1"]'); /* the earlier step moved the m
 await page.click('[data-act=houses]');await page.click('[data-act=addHouse]');
 await page.fill('#f_name','Lakeside Flat');await page.fill('#f_addr','Flat 8, Lake Road');
 await page.locator('[data-f=rentDir][value=received]').check();
-await page.fill('#f_tenants_name_0','Asha Rao');await page.fill('#f_tenants_start_0','2026-01-01');await page.fill('#f_tenants_end_0','2026-12-31');await page.fill('#f_tenants_rent_0','12500');
+await page.fill('#f_tenants_name_0','Asha Rao');await page.fill('#f_tenants_start_0','2026-01-01');await page.fill('#f_tenants_end_0','2026-12-31');await page.fill('#f_tenants_rent_0','12500');await page.fill('#f_tenants_advancePaid_0','25000');await page.fill('#f_tenants_advancePaidOn_0','2026-02-01');
 await page.selectOption('#f_tenants_dueBy_0','seventh');await page.click('[data-act=saveForm]');
 const receivedHouse=await page.evaluate(()=>window.__t.S.houses.find(h=>h.name==='Lakeside Flat'));
-ok('Receiving house saves tenant rent and due day in its settings',!!receivedHouse&&receivedHouse.tenants[0].name==='Asha Rao'&&receivedHouse.tenants[0].rentAmountP===1250000&&receivedHouse.tenants[0].dueBy==='seventh');
+ok('Receiving house saves tenant rent, one-time advance, its date and due day in its settings',!!receivedHouse&&receivedHouse.tenants[0].name==='Asha Rao'&&receivedHouse.tenants[0].rentAmountP===1250000&&receivedHouse.tenants[0].advancePaidP===2500000&&receivedHouse.tenants[0].advancePaidOn==='2026-02-01'&&receivedHouse.tenants[0].dueBy==='seventh');
+ok('Settings Houses list shows the tenant advance and date',await screen().then(t=>t.includes('Advance paid ₹25,000 on 01/02/2026')));
 await page.click('[data-act=back]');await page.click('[data-act=rentHouse][data-id="'+receivedHouse.id+'"]');
 ok('Rent Received shows tenant details, monthly amount and Payment Due By',await screen().then(t=>t.includes('Asha Rao')&&t.includes('₹12,500')&&t.includes('7th of every month')&&t.includes('Payment due')));
 ok('current-month rent screen has no Log rent button',await page.locator('[data-act=rentAdd]').count()===0);

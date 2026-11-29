@@ -137,10 +137,10 @@ test('legacy state gains Mobile Bill once and does not restore it after deletion
   assert.equal(migrateState(old),false);
   assert.equal(old.cats.some(c=>c.id==='mobilebill'),false);
 });
-test('tenant profiles normalize legacy names and retain agreement data',()=>{
-  assert.deepEqual(tenantProfiles({tenants:['Asha Rao',{name:'Ben Singh',agStart:'2026-01-01',rentAmountP:700000,reminder:'due'}]}),[
-    {name:'Asha Rao',agStart:'',agEnd:'',rentAmountP:null,dueBy:'first',dueDay:null,reminder:[],reminderDay:null,reminderTime:'10:00'},
-    {name:'Ben Singh',agStart:'2026-01-01',agEnd:'',rentAmountP:700000,dueBy:'first',dueDay:null,reminder:['due'],reminderDay:null,reminderTime:'10:00'}
+test('tenant profiles normalize legacy names and retain agreement and advance data',()=>{
+  assert.deepEqual(tenantProfiles({tenants:['Asha Rao',{name:'Ben Singh',agStart:'2026-01-01',rentAmountP:700000,advancePaidP:250000,advancePaidOn:'2026-03-15',reminder:'due'}]}),[
+    {name:'Asha Rao',agStart:'',agEnd:'',rentAmountP:null,advancePaidP:null,advancePaidOn:'',dueBy:'first',dueDay:null,reminder:[],reminderDay:null,reminderTime:'10:00'},
+    {name:'Ben Singh',agStart:'2026-01-01',agEnd:'',rentAmountP:700000,advancePaidP:250000,advancePaidOn:'2026-03-15',dueBy:'first',dueDay:null,reminder:['due'],reminderDay:null,reminderTime:'10:00'}
   ]);
   assert.equal(paymentDueLabel({dueBy:'first'}),'1st of every month');
   assert.equal(paymentDueLabel({dueBy:'seventh'}),'7th of every month');
