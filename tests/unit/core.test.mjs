@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseMoney,parseQty,mul,fmt,rs} from '../../src/core/money.js';
+import {parseMoney,parseQty,parsePreciseQty,preciseMul,preciseQtyM,qtyExceedsLimit,qtyMFromTotal,sumPreciseQty,mul,fmt,rs} from '../../src/core/money.js';
 import {addMonths,monthDate,validDate,validMonth,pad} from '../../src/core/dates.js';
 import {S,replaceState,blank,migrateState,tenantProfiles,paymentDueLabel} from '../../src/data/state.js';
 import {spent,catSpent,priceOn,setPrice,sum,travelCostPerKm} from '../../src/core/rules.js';
@@ -20,6 +20,19 @@ test('quantity x unit price (water: 3 x ₹60 = ₹180)',()=>{
   assert.equal(mul(parseQty('0.333'),parseMoney('10')),333);             // 3.33 -> rounds half-up to the paisa
   assert.equal(mul(parseQty('0.5'),parseMoney('0.01')),1);               // 0.005 -> 0.01 (half-up)
   assert.equal(rs(18000),'180');assert.equal(rs(6250),'62.50');
+});
+test('fuel quantities preserve manual precision and round calculated milli-quantities',()=>{
+  assert.equal(parsePreciseQty('1.234567890123456789'),'1.234567890123456789');
+  assert.equal(parsePreciseQty('1.2.3'),null);
+  assert.equal(preciseQtyM('1.2344'),1234);
+  assert.equal(preciseQtyM('1.2345'),1235);
+  assert.equal(preciseMul('1.23456789',10500),12963);
+  assert.equal(qtyExceedsLimit(parseQty('487')),false);
+  assert.equal(qtyExceedsLimit('487',true),false);
+  assert.equal(qtyExceedsLimit(parseQty('10000.001')),true);
+  assert.equal(qtyExceedsLimit('10000.001',true),true);
+  assert.equal(qtyMFromTotal(100000,10500),9524);
+  assert.equal(sumPreciseQty(['1.230000','2.00001']),'3.23001');
 });
 test('dates: month and year transitions, leap years',()=>{
   assert.equal(addMonths('2026-12',1),'2027-01');assert.equal(addMonths('2026-01',-1),'2025-12');assert.equal(addMonths('2026-10',-22),'2024-12');
@@ -159,4 +172,9 @@ test('CSV export neutralises spreadsheet formulas and quotes properly',()=>{
   assert.equal(csvCell('a,b'),'"a,b"');assert.equal(csvCell('say "hi"'),'"say ""hi"""');
   replaceState(blank());S.houses=[{id:'h1',name:'Maple Court'}];S.records=[rec({cat:'water',date:'2026-10-01',amountP:12000,notes:'=1+1'}),rec({cat:'rent',dir:'received',houseId:'h1',party:'Maple Court',tenant:'Asha Rao',date:'2026-10-01',period:'2026-10',amountP:12000})];
   const out=buildCsv();assert.ok(out.split('\n').length>=3);assert.ok(!/(^|,)=1\+1/.test(out));assert.match(out.split('\n')[0],/tenant/);assert.ok(out.includes('Asha Rao'));
+});
+test('CSV export retains precise fuel quantities',()=>{
+  replaceState(blank());
+  S.records=[rec({cat:'travel',sub:'fuel',date:'2026-10-01',qtyM:1235,qtyExact:'1.234567890123456789',unitP:10500,amountP:12963})];
+  assert.ok(buildCsv().includes(',1.234567890123456789,105,129.63,'));
 });

@@ -1,6 +1,6 @@
 /* @auto-imports */
 import {curMonth,fmtDate,fmtStamp,monLabel} from '../core/dates.js';
-import {fmt,mul,qtyStr} from '../core/money.js';
+import {fmt,mul,qtyStr,recordQtyStr,sumPreciseQty} from '../core/money.js';
 import {counted,recsIn,sum,travelCostPerKm} from '../core/rules.js';
 import {esc} from '../core/util.js';
 import {S,UI,houseOf,houseRentDir,tenantProfiles,paymentDueLabel} from '../data/state.js';
@@ -27,8 +27,8 @@ V.travel=()=>{
      (est?'<p class="sub"><b>Estimate: '+fmt(est)+'</b> for '+qtyStr(km)+' km. Not included in your spending.</p><button class="btn soft" style="margin-top:10px" data-act="recKm">Record this estimate as an expense</button>':'')+'</div>'+
      '<div class="cta"><button class="btn pri block" data-act="tAdd" data-s="distance">'+ic('plus',20)+'Add journey</button></div>';
   }else if(tt==='fuel'){
-    const q=fuel.reduce((a,r)=>a+r.qtyM,0),veh={};fuel.forEach(r=>{const v=(r.x&&r.x.vehicle)||'';if(v)veh[v]=(veh[v]||0)+r.amountP;});
-    body=stats([['Fuel spent',fmt(fS)],['Fuel quantity',qtyStr(q)+' L'],['Average price per litre',q?fmt(Math.round(fS*1000/q)):'—'],['Purchases',String(fuel.length)]])+
+    const q=sumPreciseQty(fuel.map(recordQtyStr)),veh={};fuel.forEach(r=>{const v=(r.x&&r.x.vehicle)||'';if(v)veh[v]=(veh[v]||0)+r.amountP;});
+    body=stats([['Fuel spent',fmt(fS)],['Fuel quantity',(q||'0')+' L'],['Average price per litre',q&&Number(q)>0?fmt(Math.round(fS/Number(q))):'—'],['Purchases',String(fuel.length)]])+
      (Object.keys(veh).length?'<div class="card"><h2>By vehicle</h2>'+Object.keys(veh).map(v=>'<div class="kv"><span>'+esc(v)+'</span><span>'+fmt(veh[v])+'</span></div>').join('')+'</div>':'')+
      (fuel.length?recList(fuel):empty('pump','No fuel purchases in '+monLabel(mk),'Add a purchase to see totals here.'))+
      '<div class="cta"><button class="btn pri block" data-act="tAdd" data-s="fuel">'+ic('plus',20)+'Add fuel purchase</button></div>';

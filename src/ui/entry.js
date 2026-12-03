@@ -2,7 +2,7 @@
 import {curMonth,fmtDate,leftInfo,monLabel,monShort,monthDate,today,validDate,validMonth} from '../core/dates.js';
 import {DEFAULT_REMINDER_TIME,monthlyReminderError,normalizeReminderModes,REMINDER_OPTIONS,reminderError,reminderTimeOrDefault,validReminderTime} from '../core/reminders.js';
 import {requestNotificationPermission} from '../native/notifications.js';
-import {MAX_MONEY,MAX_QTY,MAX_UNIT,fmt,mul,parseMoney,parseQty,qtyStr,rs} from '../core/money.js';
+import {MAX_MONEY,MAX_UNIT,fmt,mul,parseMoney,parsePreciseQty,parseQty,preciseMul,preciseQtyM,qtyExceedsLimit,qtyMFromTotal,qtyStr,rs} from '../core/money.js';
 import {priceOn,recMonth,setPrice} from '../core/rules.js';
 import {$,$$,esc,uid} from '../core/util.js';
 import {S,UI,catOf,houseOf,houseRentDir,tenantProfiles,persist} from '../data/state.js';
@@ -119,12 +119,12 @@ export function getSpec(p){
       build:v=>{const o={cat:'groceries',date:v.date,title:v.title.trim(),party:v.party.trim(),notes:v.notes.trim(),amountP:parseMoney(v.total)};if(v.det){o.qtyM=parseQty(v.qty);o.unitP=parseMoney(v.unit);o.x={unitLabel:v.uLabel.trim()};}return o;}};
     case 'fuel':return{cat:'travel',calc:true,edit:'toggle',title:p.id?'Edit fuel purchase':'Add fuel purchase',save:'Save fuel purchase',
       fields:[{k:'date',t:'date',l:'Date'},{k:'fuelType',t:'seg',l:'Fuel type',opts:[['Petrol','Petrol'],['Diesel','Diesel'],['CNG','CNG'],['Other','Other']]},
-       {k:'qty',t:'qty',l:'Quantity purchased',sfx:v=>v.fuelType==='CNG'?'kg':'litres',req:1},{k:'unit',t:'money',l:'Price per litre or unit'},{k:'total',t:'calc'},
+       {k:'unit',t:'money',l:'Price per litre or unit'},{k:'qty',t:'qty',l:'Quantity purchased',sfx:v=>v.fuelType==='CNG'?'kg':'litres',req:1},{k:'total',t:'calc'},
        {k:'vehicle',t:'text',l:'Vehicle',ph:'e.g. Car, Scooter',opt:1},{k:'notes',t:'area',l:'Notes',opt:1}],
       init:()=>{const lp=lastFuel();return{date:defDate(p),fuelType:'Petrol',qty:'',unit:lp?rs(lp):'',total:'',vehicle:'',notes:''};},
-      fill:r=>({date:r.date,fuelType:(r.x&&r.x.fuelType)||'Petrol',qty:qtyStr(r.qtyM),unit:rs(r.unitP),total:rs(r.amountP),vehicle:(r.x&&r.x.vehicle)||'',notes:r.notes||''}),
-      manualOf:r=>mul(r.qtyM,r.unitP)!==r.amountP,
-      build:v=>({cat:'travel',sub:'fuel',date:v.date,qtyM:parseQty(v.qty),unitP:parseMoney(v.unit),amountP:parseMoney(v.total),notes:v.notes.trim(),x:{fuelType:v.fuelType,vehicle:v.vehicle.trim(),u:v.fuelType==='CNG'?'kg':'litres'}})};
+      fill:r=>({date:r.date,fuelType:(r.x&&r.x.fuelType)||'Petrol',qty:r.qtyExact||qtyStr(r.qtyM),unit:rs(r.unitP),total:rs(r.amountP),vehicle:(r.x&&r.x.vehicle)||'',notes:r.notes||''}),
+      manualOf:r=>preciseMul(r.qtyExact||qtyStr(r.qtyM),r.unitP)!==r.amountP,
+      build:v=>({cat:'travel',sub:'fuel',date:v.date,qtyM:preciseQtyM(v.qty),qtyExact:parsePreciseQty(v.qty),unitP:parseMoney(v.unit),amountP:parseMoney(v.total),notes:v.notes.trim(),x:{fuelType:v.fuelType,vehicle:v.vehicle.trim(),u:v.fuelType==='CNG'?'kg':'litres'}})};
     case 'cab':{
       const routeOpts=()=>S.routes.map(r=>[r.id,r.name]);
       return{cat:'cab',title:p.id?'Edit ride':'Add ride',save:'Save ride',
@@ -316,10 +316,10 @@ export function editParams(r){const c=catOf(r.cat)||{};let s='simple';
 /* form logic */
 export function recalc(){
   if(!F)return;const sp=F.sp,v=F.vals;if(!sp.calc)return;
-  const on=!sp.calcIf||sp.calcIf(v),q=parseQty(v.qty),u=parseMoney(v.unit);
-  if(on&&!F.manual)v.total=(q&&u)?rs(mul(q,u)):'';
+  const on=!sp.calcIf||sp.calcIf(v),precise=sp.cat==='travel'&&sp.fields.some(f=>f.k==='qty')&&sp.fields.some(f=>f.k==='fuelType'),q=precise?parsePreciseQty(v.qty):parseQty(v.qty),u=parseMoney(v.unit),amount=precise?preciseMul(v.qty,u):(q&&u?mul(q,u):null);
+  if(on&&!F.manual)v.total=(q&&Number(q)>0&&u&&amount!=null)?rs(amount):'';
   const ti=$('#f_total');if(ti){if(document.activeElement!==ti)ti.value=v.total||'';ti.readOnly=on&&!F.manual;ti.placeholder='0';}
-  const fm=$('#formula');if(fm)fm.textContent=on?((q&&u)?fmt(u)+' × '+qtyStr(q)+' = '+fmt(mul(q,u)):'Enter quantity and price'):'Enter the total amount';
+  const fm=$('#formula');if(fm)fm.textContent=on?((q&&Number(q)>0&&u&&amount!=null)?fmt(u)+' × '+(precise?v.qty:qtyStr(q))+' = '+fmt(amount):'Enter quantity and price'):'Enter the total amount';
   const nt=$('#calcNote');if(nt)nt.textContent=!on?'':(F.manual?'Entered manually':'Calculated automatically');
   const el=$('#editLink');if(el){el.hidden=!(on&&sp.edit==='toggle');el.textContent=F.manual?'Use calculated total':'Edit total';}
 }
@@ -362,6 +362,13 @@ export function onField(el){
   if(k==='tenant'&&F.sp.cat==='rent'&&!F.p.id)applyTenant(v.tenant);
   if(k==='total'&&!el.readOnly)F.manual=true;
   if(k==='unit')F.unitTouched=true;
+  if(F.sp.cat==='travel'&&F.sp.fields.some(f=>f.k==='fuelType')&&F.manual&&(k==='total'||k==='unit')){
+    const total=parseMoney(v.total),unit=parseMoney(v.unit),quantity=$('#f_qty');
+    if(total!=null&&unit>0&&quantity){
+      v.qty=qtyStr(qtyMFromTotal(total,unit));
+      quantity.value=v.qty;
+    }
+  }
   if(k==='date'&&F.sp.unitDate&&!F.unitTouched&&validDate(v.date)){const pr=priceOn(F.sp.cat,v.date);if(pr!=null){v.unit=rs(pr);const ui=$('#f_unit');if(ui)ui.value=v.unit;}}
   const ro=$('#ro_'+k);if(ro){const f=F.sp.fields.find(x=>x.k===k);ro.textContent=f.t==='date'?fmtDate(v[k]):(validMonth(v[k])?monShort(v[k]):'');}
   const fl=el.closest('.fld');if(fl){fl.classList.remove('bad');const e=$('[data-err]',fl);if(e)e.textContent='';}
@@ -403,7 +410,11 @@ export function validate(){
     else if(f.t==='time'&&!validReminderTime(val))e[f.k]='Choose a valid reminder time.';
     else if(f.t==='money'&&f.k!=='unit'){const m=parseMoney(val);if(f.opt&&!val)return;if(m==null||m<=0)e[f.k]='Enter an amount above 0, with up to 2 decimals.';else if(m>MAX_MONEY)e[f.k]='That amount looks too large.';}
     else if(f.t==='money'){const m=parseMoney(val);if(m==null||m<=0)e[f.k]='Enter a price above 0, with up to 2 decimals.';else if(m>MAX_UNIT)e[f.k]='That price looks too large.';}
-    else if(f.t==='qty'){const q=parseQty(val);if(q==null||q<=0)e[f.k]='Enter a quantity above 0 (up to 3 decimals).';else if(q>MAX_QTY)e[f.k]='That quantity looks too large.';}
+    else if(f.t==='qty'){
+      const precise=sp.cat==='travel'&&f.k==='qty'&&sp.fields.some(x=>x.k==='fuelType'),q=precise?parsePreciseQty(val):parseQty(val);
+      if(q==null||Number(q)<=0)e[f.k]=precise?'Enter a quantity above 0.':'Enter a quantity above 0 (up to 3 decimals).';
+      else if(qtyExceedsLimit(q,precise))e[f.k]='That quantity looks too large.';
+    }
     else if(f.t==='hsel'){if(!houseOf(val))e[f.k]='Choose a house.';}
     else if((f.t==='text'||f.t==='tenant'||f.t==='tenantSelect')&&f.req&&!String(val||'').trim())e[f.k]='This field is required.';
   });

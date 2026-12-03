@@ -1,6 +1,6 @@
 /* @auto-imports */
 import {fmtStamp,curMonth,addMonths} from './dates.js';
-import {qtyStr,rs} from './money.js';
+import {qtyStr,recordQtyStr,rs} from './money.js';
 import {recMonth} from './rules.js';
 import {S,catOf,houseOf} from '../data/state.js';
 /* @end-imports */
@@ -18,7 +18,7 @@ export function buildCsv(o){
   const a=o&&o.from||'0000-00',z=o&&o.to||'9999-99',inR=m=>m>=a&&m<=z;
   const h=['type','date','reporting_month','category','detail','direction','title_or_party','tenant','quantity','unit_price_inr','amount_inr','status','notes','added_at'];
   const L=[h.join(',')];
-  S.records.filter(r=>inR(recMonth(r))).sort((a,b)=>a.date<b.date?-1:1).forEach(r=>{const c=catOf(r.cat);L.push([ 'expense',r.date,recMonth(r),c?c.name:r.cat,r.sub||(houseOf(r.houseId)?houseOf(r.houseId).name:''),r.dir||'',(r.title||r.party||''),r.tenant||'',r.qtyM?qtyStr(r.qtyM):'',r.unitP?rs(r.unitP):'',rs(r.amountP),r.status||'',r.notes||'',fmtStamp(r.ts)].map(csvCell).join(','));});
+  S.records.filter(r=>inR(recMonth(r))).sort((a,b)=>a.date<b.date?-1:1).forEach(r=>{const c=catOf(r.cat);L.push([ 'expense',r.date,recMonth(r),c?c.name:r.cat,r.sub||(houseOf(r.houseId)?houseOf(r.houseId).name:''),r.dir||'',(r.title||r.party||''),r.tenant||'',r.qtyExact?recordQtyStr(r):r.qtyM?qtyStr(r.qtyM):'',r.unitP?rs(r.unitP):'',rs(r.amountP),r.status||'',r.notes||'',fmtStamp(r.ts)].map(csvCell).join(','));});
   S.dist.filter(d=>inR(d.date.slice(0,7))).sort((a,b)=>a.date<b.date?-1:1).forEach(d=>L.push(['distance',d.date,d.date.slice(0,7),'Travel','distance','',(d.from||'')+(d.to?' to '+d.to:''),'',qtyStr(d.kmM)+' km','','','',d.purpose||'',fmtStamp(d.ts)].map(csvCell).join(',')));
   return L.join('\n');
 }
