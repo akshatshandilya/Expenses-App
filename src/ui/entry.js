@@ -2,7 +2,7 @@
 import {curMonth,fmtDate,leftInfo,monLabel,monShort,monthDate,today,validDate,validMonth} from '../core/dates.js';
 import {DEFAULT_REMINDER_TIME,monthlyReminderError,normalizeReminderModes,REMINDER_OPTIONS,reminderError,reminderTimeOrDefault,validReminderTime} from '../core/reminders.js';
 import {requestNotificationPermission} from '../native/notifications.js';
-import {MAX_MONEY,MAX_UNIT,fmt,mul,parseMoney,parsePreciseQty,parseQty,preciseMul,preciseQtyM,qtyExceedsLimit,qtyMFromTotal,qtyStr,rs} from '../core/money.js';
+import {MAX_MONEY,MAX_UNIT,fmt,fuelQuantityUnit,mul,parseMoney,parsePreciseQty,parseQty,preciseMul,preciseQtyM,qtyExceedsLimit,qtyMFromTotal,qtyStr,rs} from '../core/money.js';
 import {priceOn,recMonth,setPrice} from '../core/rules.js';
 import {$,$$,esc,uid} from '../core/util.js';
 import {S,UI,catOf,houseOf,houseRentDir,tenantProfiles,persist} from '../data/state.js';
@@ -57,6 +57,10 @@ export function fieldHtml(f){
     case 'money':inner='<div class="pre"><span>₹</span><input id="'+id+'" inputmode="decimal" data-f="'+k+'" value="'+esc(val)+'" placeholder="0" autocomplete="off"></div>';break;
     case 'qty':inner='<div class="qty">'+(f.step?'<button type="button" class="ib" data-act="step" data-k="'+k+'" data-d="-1" aria-label="Decrease">−</button>':'')+'<div class="pre"><input id="'+id+'" inputmode="decimal" data-f="'+k+'" value="'+esc(val)+'" placeholder="0" autocomplete="off"><span class="sfx" style="font:500 13px var(--fb)">'+esc(typeof f.sfx==='function'?f.sfx(v):(f.sfx||''))+'</span></div>'+(f.step?'<button type="button" class="ib" data-act="step" data-k="'+k+'" data-d="1" aria-label="Increase">+</button>':'')+'</div>';break;
     case 'select':inner='<select'+(f.deviceTheme||k==='dueBy'?' class="device-theme"':'')+' id="'+id+'" data-f="'+k+'">'+(f.placeholder===false?'':'<option value="">'+esc(f.placeholder||'Not specified')+'</option>')+f.opts.map(o=>{const value=Array.isArray(o)?o[0]:o,label=Array.isArray(o)?o[1]:o;return '<option value="'+esc(value)+'"'+(value===val?' selected':'')+'>'+esc(label)+'</option>';}).join('')+'</select>';break;
+    case 'dropdown':{
+      const optionLabel=o=>Array.isArray(o)?o[1]:o,optionValue=o=>Array.isArray(o)?o[0]:o,selected=f.opts.find(o=>optionValue(o)===val);
+      inner='<div class="app-dropdown"><button type="button" class="app-dropdown-trigger" id="'+id+'" data-act="toggleDropdown" aria-haspopup="listbox" aria-expanded="false" aria-controls="'+id+'_menu"><span>'+esc(selected?optionLabel(selected):val)+'</span>'+ic('chevR',18)+'</button><div class="app-dropdown-menu" id="'+id+'_menu" role="listbox" aria-label="'+esc(f.l)+'" hidden>'+f.opts.map(o=>'<button type="button" class="app-dropdown-option" role="option" aria-selected="'+(optionValue(o)===val)+'" data-act="dropdownOption" data-f="'+k+'" value="'+esc(optionValue(o))+'">'+esc(optionLabel(o))+'</button>').join('')+'</div></div>';break;
+    }
     case 'hsel':inner='<select id="'+id+'" data-f="'+k+'"><option value="">Choose a house</option>'+S.houses.map(h=>'<option value="'+esc(h.id)+'"'+(h.id===val?' selected':'')+'>'+esc(h.name)+'</option>').join('')+'</select>';break;
     case 'tenantSelect':{const house=houseOf(v.houseId),profiles=v.addHouse?(v.newTenants||[]).filter(t=>t.name.trim()):tenantProfiles(house);
       inner=tenantPicker(val,profiles,id,'tenantPicker');break;}
@@ -69,7 +73,7 @@ export function fieldHtml(f){
     case 'checks':inner=reminderChecks(id,val,'data-f="'+k+'"');break;
     case 'switch':inner='<label class="sw"><input type="checkbox" role="switch" data-f="'+k+'"'+(val?' checked':'')+'><span class="trk"></span><span>'+f.l+'</span></label>';break;
     case 'info':inner='<div class="sub">'+esc(typeof f.value==='function'?f.value(v):f.value||'')+'</div>';break;
-    case 'calc':inner='<div class="calc"><div class="formula" id="formula" aria-live="polite"></div><div class="pre"><span>₹</span><input id="f_total" inputmode="decimal" data-f="total" value="'+esc(val)+'" aria-label="Total amount" readonly></div><div style="display:flex;justify-content:space-between;align-items:center"><span class="sub" id="calcNote"></span><button type="button" class="link" id="editLink" data-act="editTotal" hidden></button></div></div>';break;
+    case 'calc':inner='<div class="calc"><div class="formula" id="formula" aria-live="polite"></div><div class="pre"><span>₹</span><input id="f_total" inputmode="decimal" data-f="total" '+(F.sp.edit==='toggle'?'data-act="editTotal" ':'')+'value="'+esc(val)+'" aria-label="Total amount" readonly></div><div class="sub" id="calcNote"></div></div>';break;
   }
   return '<div class="fld" data-fk="'+k+'"'+(show?'':' hidden')+'>'+lab+inner+(f.extra?'<div class="xtra">'+f.extra+'</div>':'')+'<p class="hint" id="hint_'+k+'">'+(f.hint?esc(f.hint(v)):'')+'</p><p class="err" data-err="'+k+'" role="alert"></p></div>';
 }
@@ -118,13 +122,13 @@ export function getSpec(p){
       manualOf:r=>!(r.qtyM&&r.unitP&&mul(r.qtyM,r.unitP)===r.amountP),
       build:v=>{const o={cat:'groceries',date:v.date,title:v.title.trim(),party:v.party.trim(),notes:v.notes.trim(),amountP:parseMoney(v.total)};if(v.det){o.qtyM=parseQty(v.qty);o.unitP=parseMoney(v.unit);o.x={unitLabel:v.uLabel.trim()};}return o;}};
     case 'fuel':return{cat:'travel',calc:true,edit:'toggle',title:p.id?'Edit fuel purchase':'Add fuel purchase',save:'Save fuel purchase',
-      fields:[{k:'date',t:'date',l:'Date'},{k:'fuelType',t:'seg',l:'Fuel type',opts:[['Petrol','Petrol'],['Diesel','Diesel'],['CNG','CNG'],['Other','Other']]},
-       {k:'unit',t:'money',l:'Price per litre or unit'},{k:'qty',t:'qty',l:'Quantity purchased',sfx:v=>v.fuelType==='CNG'?'kg':'litres',req:1},{k:'total',t:'calc'},
+      fields:[{k:'date',t:'date',l:'Date'},{k:'fuelType',t:'dropdown',l:'Fuel type',opts:['Petrol','Diesel','CNG','LPG','EV']},
+       {k:'unit',t:'money',l:'Price per litre or unit'},{k:'qty',t:'qty',l:'Quantity purchased',sfx:v=>fuelQuantityUnit(v.fuelType),req:1},{k:'total',t:'calc'},
        {k:'vehicle',t:'text',l:'Vehicle',ph:'e.g. Car, Scooter',opt:1},{k:'notes',t:'area',l:'Notes',opt:1}],
       init:()=>{const lp=lastFuel();return{date:defDate(p),fuelType:'Petrol',qty:'',unit:lp?rs(lp):'',total:'',vehicle:'',notes:''};},
       fill:r=>({date:r.date,fuelType:(r.x&&r.x.fuelType)||'Petrol',qty:r.qtyExact||qtyStr(r.qtyM),unit:rs(r.unitP),total:rs(r.amountP),vehicle:(r.x&&r.x.vehicle)||'',notes:r.notes||''}),
       manualOf:r=>preciseMul(r.qtyExact||qtyStr(r.qtyM),r.unitP)!==r.amountP,
-      build:v=>({cat:'travel',sub:'fuel',date:v.date,qtyM:preciseQtyM(v.qty),qtyExact:parsePreciseQty(v.qty),unitP:parseMoney(v.unit),amountP:parseMoney(v.total),notes:v.notes.trim(),x:{fuelType:v.fuelType,vehicle:v.vehicle.trim(),u:v.fuelType==='CNG'?'kg':'litres'}})};
+      build:v=>({cat:'travel',sub:'fuel',date:v.date,qtyM:preciseQtyM(v.qty),qtyExact:parsePreciseQty(v.qty),unitP:parseMoney(v.unit),amountP:parseMoney(v.total),notes:v.notes.trim(),x:{fuelType:v.fuelType,vehicle:v.vehicle.trim(),u:fuelQuantityUnit(v.fuelType)}})};
     case 'cab':{
       const routeOpts=()=>S.routes.map(r=>[r.id,r.name]);
       return{cat:'cab',title:p.id?'Edit ride':'Add ride',save:'Save ride',
@@ -300,7 +304,7 @@ export function getSpec(p){
 export function openEntry(p){
   const sp=getSpec(p);const arr=sp.store==='dist'?S.dist:sp.store==='houses'?S.houses:sp.store==='mobileBills'?S.mobileBills:S.records;
   const rec=p.id?arr.find(r=>r.id===p.id):null;
-  F={sp:sp,p:p,id:rec?rec.id:uid(),vals:rec?sp.fill(rec):sp.init(),manual:false,saving:false,dupAck:false,unitTouched:!!rec};
+  F={sp:sp,p:p,id:rec?rec.id:uid(),vals:rec?sp.fill(rec):sp.init(),manual:false,totalEditing:false,saving:false,dupAck:false,unitTouched:!!rec};
   if(rec&&sp.manualOf)F.manual=sp.manualOf(rec);
   if(p.pre&&!rec)Object.assign(F.vals,p.pre);
   go('entry',p);
@@ -318,10 +322,13 @@ export function recalc(){
   if(!F)return;const sp=F.sp,v=F.vals;if(!sp.calc)return;
   const on=!sp.calcIf||sp.calcIf(v),precise=sp.cat==='travel'&&sp.fields.some(f=>f.k==='qty')&&sp.fields.some(f=>f.k==='fuelType'),q=precise?parsePreciseQty(v.qty):parseQty(v.qty),u=parseMoney(v.unit),amount=precise?preciseMul(v.qty,u):(q&&u?mul(q,u):null);
   if(on&&!F.manual)v.total=(q&&Number(q)>0&&u&&amount!=null)?rs(amount):'';
-  const ti=$('#f_total');if(ti){if(document.activeElement!==ti)ti.value=v.total||'';ti.readOnly=on&&!F.manual;ti.placeholder='0';}
+  const ti=$('#f_total');if(ti){if(document.activeElement!==ti)ti.value=v.total||'';ti.readOnly=on&&(sp.edit==='toggle'?!F.totalEditing:!F.manual);ti.placeholder='0';}
   const fm=$('#formula');if(fm)fm.textContent=on?((q&&Number(q)>0&&u&&amount!=null)?fmt(u)+' × '+(precise?v.qty:qtyStr(q))+' = '+fmt(amount):'Enter quantity and price'):'Enter the total amount';
   const nt=$('#calcNote');if(nt)nt.textContent=!on?'':(F.manual?'Entered manually':'Calculated automatically');
-  const el=$('#editLink');if(el){el.hidden=!(on&&sp.edit==='toggle');el.textContent=F.manual?'Use calculated total':'Edit total';}
+}
+export function lockTotalEditing(el){
+  if(!F||el.id!=='f_total'||!F.totalEditing)return;
+  F.totalEditing=false;recalc();
 }
 export function syncShow(){
   if(!F)return;F.sp.fields.forEach(f=>{const el=$('.fld[data-fk="'+f.k+'"]');if(el&&f.show)el.hidden=!f.show(F.vals);});
@@ -362,6 +369,9 @@ export function onField(el){
   if(k==='tenant'&&F.sp.cat==='rent'&&!F.p.id)applyTenant(v.tenant);
   if(k==='total'&&!el.readOnly)F.manual=true;
   if(k==='unit')F.unitTouched=true;
+  if(k==='fuelType'){
+    const suffix=$('.fld[data-fk="qty"] .sfx');if(suffix)suffix.textContent=fuelQuantityUnit(v.fuelType);
+  }
   if(F.sp.cat==='travel'&&F.sp.fields.some(f=>f.k==='fuelType')&&F.manual&&(k==='total'||k==='unit')){
     const total=parseMoney(v.total),unit=parseMoney(v.unit),quantity=$('#f_qty');
     if(total!=null&&unit>0&&quantity){
@@ -517,6 +527,16 @@ Object.assign(A,{
  tenantAdd:el=>{if(!F)return;const group=el.dataset.group,rows=group==='tenants'?F.vals.tenants:F.vals.newTenants;if(rows&&rows.length<100){rows.push(emptyTenant());draw(true);}},
  tenantRemove:el=>{if(!F)return;const group=el.dataset.group,rows=group==='tenants'?F.vals.tenants:F.vals.newTenants;if(rows&&rows.length>1){rows.splice(+el.dataset.index,1);draw(true);}},
  seg:el=>{if(!F)return;F.vals[el.dataset.k]=el.dataset.v;const f=F.sp.fields.find(x=>x.k===el.dataset.k),old=el.closest('.fld');old.outerHTML=fieldHtml(f);recalc();syncShow();},
+ toggleDropdown:el=>{
+   const menu=el.closest('.app-dropdown')&&el.closest('.app-dropdown').querySelector('.app-dropdown-menu');if(!menu)return;
+   const opening=menu.hidden;
+   document.querySelectorAll('.app-dropdown-menu:not([hidden]),.reminder-select-menu:not([hidden])').forEach(open=>{open.hidden=true;const trigger=open.parentElement.querySelector('.app-dropdown-trigger,.reminder-select-trigger');if(trigger)trigger.setAttribute('aria-expanded','false');});
+   menu.hidden=!opening;el.setAttribute('aria-expanded',String(opening));
+ },
+ dropdownOption:el=>{
+   if(!F)return;const field=F.sp.fields.find(x=>x.k===el.dataset.f),old=el.closest('.fld');if(!field||!old)return;
+   onField(el);old.outerHTML=fieldHtml(field);const trigger=$('#f_'+field.k);if(trigger)trigger.focus();
+ },
  step:el=>{if(!F)return;const k=el.dataset.k,cur=parseQty(F.vals[k])||0;let n=Math.max(1,Math.round(cur/1000)+(+el.dataset.d));n=Math.min(n,10000);F.vals[k]=String(n);const i=$('#f_'+k);i.value=F.vals[k];onField(i);},
- editTotal:()=>{if(!F)return;F.manual=!F.manual;recalc();if(F.manual){const t=$('#f_total');t.focus();t.select();}}
+ editTotal:()=>{if(!F||F.sp.edit!=='toggle')return;F.totalEditing=!F.totalEditing;recalc();if(F.totalEditing){const t=$('#f_total');if(t){t.focus();t.select();}}}
 });

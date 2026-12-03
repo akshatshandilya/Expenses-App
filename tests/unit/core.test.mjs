@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseMoney,parseQty,parsePreciseQty,preciseMul,preciseQtyM,qtyExceedsLimit,qtyMFromTotal,sumPreciseQty,mul,fmt,rs} from '../../src/core/money.js';
+import {parseMoney,parseQty,parsePreciseQty,preciseMul,preciseQtyM,qtyExceedsLimit,qtyMFromTotal,sumPreciseQty,mul,fmt,rs,fuelQuantityUnit,recordFuelQuantityUnit,shortFuelQuantityUnit} from '../../src/core/money.js';
 import {addMonths,monthDate,validDate,validMonth,pad} from '../../src/core/dates.js';
 import {S,replaceState,blank,migrateState,tenantProfiles,paymentDueLabel} from '../../src/data/state.js';
 import {spent,catSpent,priceOn,setPrice,sum,travelCostPerKm} from '../../src/core/rules.js';
@@ -33,6 +33,17 @@ test('fuel quantities preserve manual precision and round calculated milli-quant
   assert.equal(qtyExceedsLimit('10000.001',true),true);
   assert.equal(qtyMFromTotal(100000,10500),9524);
   assert.equal(sumPreciseQty(['1.230000','2.00001']),'3.23001');
+});
+test('fuel quantity units map by fuel type and preserve saved record units',()=>{
+  assert.equal(fuelQuantityUnit('Petrol'),'litres');
+  assert.equal(fuelQuantityUnit('Diesel'),'litres');
+  assert.equal(fuelQuantityUnit('LPG'),'kg');
+  assert.equal(fuelQuantityUnit('CNG'),'kg');
+  assert.equal(fuelQuantityUnit('EV'),'kWh');
+  assert.equal(recordFuelQuantityUnit({x:{fuelType:'LPG'}}),'kg');
+  assert.equal(recordFuelQuantityUnit({x:{fuelType:'EV'}}),'kWh');
+  assert.equal(recordFuelQuantityUnit({x:{u:'kg',fuelType:'CNG'}}),'kg');
+  assert.equal(shortFuelQuantityUnit('litres'),'L');
 });
 test('dates: month and year transitions, leap years',()=>{
   assert.equal(addMonths('2026-12',1),'2027-01');assert.equal(addMonths('2026-01',-1),'2025-12');assert.equal(addMonths('2026-10',-22),'2024-12');

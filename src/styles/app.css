@@ -286,6 +286,15 @@ input:focus,select:focus,textarea:focus{outline:3px solid color-mix(in srgb,var(
 .reminder-select-trigger .ic{color:var(--ink2);transform:rotate(90deg);transition:transform .15s}
 .reminder-select-trigger[aria-expanded=true] .ic{transform:rotate(-90deg)}
 .reminder-select-menu{position:absolute;z-index:30;top:calc(100% + 6px);left:0;right:0;max-height:min(320px,45vh);overflow-y:auto;padding:8px;border:1.5px solid var(--line);border-radius:var(--r-ctl);background:var(--surface);box-shadow:var(--shadow)}
+.app-dropdown{position:relative}
+.app-dropdown-trigger{width:100%;min-height:50px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 14px;border:1.5px solid var(--line);border-radius:var(--r-ctl);background:var(--surface);color:var(--ink);text-align:left}
+.app-dropdown-trigger:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 45%,transparent);border-color:var(--accent)}
+.app-dropdown-trigger .ic{color:var(--ink2);transform:rotate(90deg);transition:transform .15s}
+.app-dropdown-trigger[aria-expanded=true] .ic{transform:rotate(-90deg)}
+.app-dropdown-menu{position:absolute;z-index:30;top:calc(100% + 6px);left:0;right:0;max-height:min(320px,45vh);overflow-y:auto;padding:8px;border:1.5px solid var(--line);border-radius:var(--r-ctl);background:var(--surface);box-shadow:var(--shadow)}
+.app-dropdown-option{width:100%;min-height:44px;padding:10px 12px;border:0;border-radius:12px;background:transparent;color:var(--ink);text-align:left}
+.app-dropdown-option:hover,.app-dropdown-option:focus-visible,.app-dropdown-option[aria-selected=true]{background:var(--soft);color:var(--accent);outline:0}
+.app-dropdown-option[aria-selected=true]{font-weight:700}
 .reminder-options{display:grid;gap:8px}
 .reminder-options .radio{margin:0;padding:10px 12px}
 .reminder-options .radio b{font:500 14px var(--fb)}

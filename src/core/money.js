@@ -27,6 +27,9 @@ export function sumPreciseQty(values){
   return fraction?whole+'.'+fraction:String(whole);
 }
 export const recordQtyStr=r=>parsePreciseQty(r.qtyExact)!=null?r.qtyExact:qtyStr(r.qtyM);
+export const fuelQuantityUnit=type=>type==='CNG'||type==='LPG'?'kg':type==='EV'?'kWh':'litres';
+export const recordFuelQuantityUnit=r=>(r.x&&r.x.u)||fuelQuantityUnit(r.x&&r.x.fuelType);
+export const shortFuelQuantityUnit=unit=>unit==='litres'?'L':unit;
 export const mul=(qM,uP)=>Math.floor((qM*uP+500)/1000); /* qty x unit price, rounded half-up to the paisa */
 export function fmt(p){const neg=p<0;p=Math.abs(p);const r=Math.floor(p/100),f=p%100;let s=r.toLocaleString('en-IN');if(f)s+='.'+pad(f);return (neg?'−':'')+'₹'+s;}
 export const rs=p=>p%100?(p/100).toFixed(2):String(p/100);

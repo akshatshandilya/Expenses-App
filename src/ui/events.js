@@ -3,7 +3,7 @@ import {S,UI,persist} from '../data/state.js';
 import {$} from '../core/util.js';
 import {fmtDate} from '../core/dates.js';
 import {layer,closeL,draw,toast} from './nav.js';
-import {onField,refreshCabRoutes} from './entry.js';
+import {lockTotalEditing,onField,refreshCabRoutes} from './entry.js';
 import {onQuickInput} from './quick.js';
 import {expListHtml} from './views-home.js';
 import {toggleLock} from '../native/lock.js';
@@ -11,11 +11,11 @@ import {onBackupFile} from './data-actions.js';
 import {DLG} from '../data/state.js';
 
 function closeReminderDropdowns(restoreFocus){
-  const menus=Array.from(document.querySelectorAll('.reminder-select-menu:not([hidden])'));
+  const menus=Array.from(document.querySelectorAll('.reminder-select-menu:not([hidden]),.app-dropdown-menu:not([hidden])'));
   let focusTarget=null;
   menus.forEach(menu=>{
     menu.hidden=true;
-    const trigger=menu.parentElement.querySelector('.reminder-select-trigger');
+    const trigger=menu.parentElement.querySelector('.reminder-select-trigger,.app-dropdown-trigger');
     if(trigger){trigger.setAttribute('aria-expanded','false');if(!focusTarget)focusTarget=trigger;}
   });
   if(restoreFocus&&focusTarget)focusTarget.focus();
@@ -199,6 +199,7 @@ export function bindEvents(){
   }
   shell.addEventListener('input',onInput);
   shell.addEventListener('change',onInput);
-  document.addEventListener('click',e=>{if(!e.target.closest||!e.target.closest('.reminder-select'))closeReminderDropdowns(false);});
+  shell.addEventListener('focusout',e=>{if(e.target.id==='f_total')lockTotalEditing(e.target);});
+  document.addEventListener('click',e=>{if(!e.target.closest||!e.target.closest('.reminder-select,.app-dropdown'))closeReminderDropdowns(false);});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&categoryGesture&&categoryGesture.dragging){cancelCategoryGesture(true);return;}if(e.key==='Escape'&&closeReminderDropdowns(true)){e.preventDefault();return;}if(e.key==='Escape'&&!layer.hidden)closeL();});
 }

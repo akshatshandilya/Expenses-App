@@ -1,6 +1,6 @@
 /* @auto-imports */
 import {fmtDate,fmtStamp,monLabel,monShort} from '../core/dates.js';
-import {fmt,qtyStr,recordQtyStr} from '../core/money.js';
+import {fmt,qtyStr,recordFuelQuantityUnit,recordQtyStr} from '../core/money.js';
 import {normalizeReminderModes,REMINDER_OPTIONS} from '../core/reminders.js';
 import {isIncome} from '../core/rules.js';
 import {esc} from '../core/util.js';
@@ -53,7 +53,7 @@ export function recSub(r){
   if(r.cat==='gas'&&r.deliveryDate)b.push('Delivery '+fmtDate(r.deliveryDate));
   if(r.cat==='rent'&&r.dir==='received'&&r.tenant)b.push(r.tenant);
   if(r.cat==='mobilebill'&&r.x&&r.x.provider)b.push(r.x.provider);
-  if((r.qtyM||r.qtyExact)&&r.unitP)b.push((r.qtyExact?recordQtyStr(r):qtyStr(r.qtyM))+' × '+fmt(r.unitP));
+  if((r.qtyM||r.qtyExact)&&r.unitP)b.push((r.qtyExact?recordQtyStr(r):qtyStr(r.qtyM))+(r.cat==='travel'&&r.sub==='fuel'?' '+recordFuelQuantityUnit(r):'')+' × '+fmt(r.unitP));
   if(r.period)b.push('For '+monShort(r.period));
   if(r.cat==='groceries'&&r.party)b.push(r.party);
   if(r.cat==='travel'&&r.sub==='toll'&&r.x&&r.x.vehicle)b.push(r.x.vehicle);
