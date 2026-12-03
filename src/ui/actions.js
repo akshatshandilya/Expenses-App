@@ -1,7 +1,7 @@
 /* @auto-imports */
 import {addMonths,curMonth,fmtClock,fmtDate,fmtStamp,monLabel,monthDate,pad,today,validDate,weekday} from '../core/dates.js';
 import {MAX_UNIT,fmt,mul,parseMoney,qtyStr} from '../core/money.js';
-import {setPrice,travelCostPerKm} from '../core/rules.js';
+import {setPrice,travelCostPerKm,tripGroupId,tripsInJourney,journeyTitle} from '../core/rules.js';
 import {$,esc,uid} from '../core/util.js';
 import {REG,activeProfile} from '../data/profiles.js';
 import {DLG,S,UI,blank,catOf,houseOf,persist,replaceState} from '../data/state.js';
@@ -43,12 +43,12 @@ function resetMobileStatus(card){
   if(entry)entry.innerHTML='';
 }
 function journeySheet(d){
-  const title=d.from||d.to?((d.from||'?')+' → '+(d.to||'?')):'Journey';
-  const expenses=S.records.filter(r=>r.journeyId===d.id&&r.cat==='travel'&&['fuel','toll'].includes(r.sub)).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.ts||0)-(a.ts||0));
-  const fuel=expenses.filter(r=>r.sub==='fuel').reduce((a,r)=>a+r.amountP,0),toll=expenses.filter(r=>r.sub==='toll').reduce((a,r)=>a+r.amountP,0);
+  const title=d.from||d.to?((d.from||'?')+' → '+(d.to||'?')):'Trip';
+  const expenses=S.records.filter(r=>r.journeyId===d.id&&r.cat==='travel'&&['fuel','toll','food','stay'].includes(r.sub)).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.ts||0)-(a.ts||0));
+  const totalFor=sub=>expenses.filter(r=>r.sub===sub).reduce((a,r)=>a+r.amountP,0),fuel=totalFor('fuel'),toll=totalFor('toll'),food=totalFor('food'),stay=totalFor('stay');
   return '<h2>'+esc(title)+'</h2><div class="num" style="font-size:28px;margin:4px 0 8px">'+qtyStr(d.kmM)+' km</div><div class="kv"><span>Date</span><span>'+fmtDate(d.date)+'</span></div>'+(d.ts?'<div class="kv"><span>Added</span><span>'+fmtStamp(d.ts)+'</span></div>':'')+(d.es?'<div class="kv"><span>Last edited</span><span>'+fmtStamp(d.es)+'</span></div>':'')+(d.purpose?'<div class="kv"><span>Purpose</span><span>'+esc(d.purpose)+'</span></div>':'')+
-   (d.vehicle?'<div class="kv"><span>Vehicle</span><span>'+esc(d.vehicle)+'</span></div>':'')+'<p class="sub" style="margin-top:8px">Distance is not counted as spending.</p><div class="card"><h3>Journey expenses</h3><div class="kv"><span>Fuel</span><span>'+fmt(fuel)+'</span></div><div class="kv"><span>Toll</span><span>'+fmt(toll)+'</span></div>'+(expenses.length?recList(expenses):'<p class="sub">No fuel or toll expenses added to this journey yet.</p>')+
-   '<div class="row2"><button class="btn soft" data-act="journeyAdd" data-s="fuel" data-id="'+esc(d.id)+'">'+ic('plus',18)+'Add fuel</button><button class="btn soft" data-act="journeyAdd" data-s="toll" data-id="'+esc(d.id)+'">'+ic('plus',18)+'Add toll</button></div></div>'+
+   (d.vehicle?'<div class="kv"><span>Vehicle</span><span>'+esc(d.vehicle)+'</span></div>':'')+'<p class="sub" style="margin-top:8px">Distance is not counted as spending.</p><div class="card"><h3>Trip expenses</h3><div class="kv"><span>Fuel</span><span>'+fmt(fuel)+'</span></div><div class="kv"><span>Toll</span><span>'+fmt(toll)+'</span></div><div class="kv"><span>Food</span><span>'+fmt(food)+'</span></div><div class="kv"><span>Stay</span><span>'+fmt(stay)+'</span></div>'+(expenses.length?recList(expenses):'<p class="sub">No expenses added to this trip yet.</p>')+
+   '<div class="row2"><button class="btn soft" data-act="journeyAdd" data-s="fuel" data-id="'+esc(d.id)+'">'+ic('plus',18)+'Add fuel</button><button class="btn soft" data-act="journeyAdd" data-s="toll" data-id="'+esc(d.id)+'">'+ic('plus',18)+'Add toll</button><button class="btn soft" data-act="journeyAdd" data-s="food" data-id="'+esc(d.id)+'">'+ic('plus',18)+'Add food</button><button class="btn soft" data-act="journeyAdd" data-s="stay" data-id="'+esc(d.id)+'">'+ic('plus',18)+'Add stay</button></div></div>'+
    '<div class="row2"><button class="btn" data-act="editDist" data-id="'+esc(d.id)+'">'+ic('edit',18)+'Edit</button><button class="btn dan" data-act="del" data-kind="dist" data-id="'+esc(d.id)+'">'+ic('trash',18)+'Delete</button></div>';
 }
 Object.assign(A,{
@@ -69,7 +69,7 @@ Object.assign(A,{
    const ids=(UI.categorySelection||[]).filter(id=>catOf(id));if(!ids.length)return;
    const categories=S.cats.filter(c=>ids.includes(c.id)),records=S.records.filter(r=>ids.includes(r.cat)).length;
    const journeys=ids.includes('travel')?S.dist.length:0,label=categories.map(c=>c.name).join(', ');
-   ask({title:'Delete data for '+categories.length+' categor'+(categories.length===1?'y':'ies')+'?',msg:'Remove '+records+' expense record'+(records===1?'':'s')+(journeys?' and '+journeys+' travel journey'+(journeys===1?'':'s'):'')+' from '+label+'. Categories and recurring mobile plans stay. This cannot be undone.',ok:'Delete selected data',danger:true,fn:()=>{
+   ask({title:'Delete data for '+categories.length+' categor'+(categories.length===1?'y':'ies')+'?',msg:'Remove '+records+' expense record'+(records===1?'':'s')+(journeys?' and '+journeys+' travel trip'+(journeys===1?'':'s'):'')+' from '+label+'. Categories and recurring mobile plans stay. This cannot be undone.',ok:'Delete selected data',danger:true,fn:()=>{
      S.records=S.records.filter(r=>!ids.includes(r.cat));if(ids.includes('travel'))S.dist=[];
      UI.categorySelection=[];persist();closeL();draw(true);toast('Selected category data deleted');
    }});
@@ -78,7 +78,7 @@ Object.assign(A,{
    const ids=(UI.categorySelection||[]).filter(id=>catOf(id));if(!ids.length)return;
    const categories=S.cats.filter(c=>ids.includes(c.id)),records=S.records.filter(r=>ids.includes(r.cat)).length;
    const journeys=ids.includes('travel')?S.dist.length:0,label=categories.map(c=>c.name).join(', ');
-   ask({title:'Delete '+categories.length+' categor'+(categories.length===1?'y':'ies')+'?',msg:'Remove '+label+', '+records+' expense record'+(records===1?'':'s')+(journeys?' and '+journeys+' travel journey'+(journeys===1?'':'s'):'')+', and all associated category data from this device. This cannot be undone.',ok:'Delete categories',danger:true,fn:()=>{
+   ask({title:'Delete '+categories.length+' categor'+(categories.length===1?'y':'ies')+'?',msg:'Remove '+label+', '+records+' expense record'+(records===1?'':'s')+(journeys?' and '+journeys+' travel trip'+(journeys===1?'':'s'):'')+', and all associated category data from this device. This cannot be undone.',ok:'Delete categories',danger:true,fn:()=>{
      S.cats=S.cats.filter(c=>!ids.includes(c.id));S.records=S.records.filter(r=>!ids.includes(r.cat));
      ids.forEach(id=>{delete S.prices[id];if(id==='travel')S.dist=[];if(id==='mobilebill')S.mobileBills=[];});
      if(ids.includes(UI.cf))UI.cf='all';
@@ -101,14 +101,22 @@ Object.assign(A,{
    '<div class="row2"><button class="btn" data-act="closeL">Cancel</button><button class="btn pri" data-act="savePrice">Save price</button></div>',true);},
  savePrice:()=>{const v=parseMoney(DLG.np),pr=S.prices.water,e=$('#npErr');if(v==null||v<=0||v>MAX_UNIT){e.textContent='Enter a price above 0, such as 65 or 62.50.';return;}if(v===pr.cur){e.textContent='That is already the current price.';return;}setPrice('water',v,DLG.pm||'dated');closeL();draw(true);toast('Price updated');},
  tTab:el=>{UI.tt=el.dataset.v;draw(true);},
- tAdd:el=>openEntry({spec:el.dataset.s}),
+ tAdd:el=>{if(el.dataset.s==='distance')go('journey',{groupId:uid(),name:''});else if(['food','stay'].includes(el.dataset.s))go('travelTripPick',{spec:el.dataset.s});else openEntry({spec:el.dataset.s});},
  routes:()=>sheet(routesHtml()),
  cabAdd:()=>openEntry({spec:'cab'}),
  addRoute:()=>{if(S.routes.length>=200){toast('You can save up to 200 routes','bad');return;}let n=1,name='New route';while(S.routes.some(r=>r.name.toLowerCase()===name.toLowerCase())){n++;name='New route '+n;}const i=S.routes.findIndex(r=>r.fixed),r={id:uid(),name:name};S.routes.splice(i<0?S.routes.length:i,0,r);refreshCabRoutes();persist();draw(true);sheet(routesHtml());const all=document.querySelectorAll('#layer [data-rt]');for(const el of all)if(el.dataset.rt===r.id){el.focus();el.select();break;}},
  delRoute:el=>{S.routes=S.routes.filter(r=>r.id!==el.dataset.id||r.fixed);refreshCabRoutes();persist();draw(true);sheet(routesHtml());},
+ journeyOpen:el=>{const trips=tripsInJourney(el.dataset.id);if(trips.length)go('journey',{groupId:tripGroupId(trips[0]),name:journeyTitle(trips)});},
+ travelExpenseTrip:el=>{const d=S.dist.find(x=>x.id===el.dataset.id),spec=el.dataset.s;if(!d||!['food','stay'].includes(spec)){toast('Could not open this trip expense','bad');return;}openEntry({spec:spec,journeyId:d.id,date:d.date});},
+ journeyAddTrip:()=>{
+   const page=stack[stack.length-1],params=page&&page.p||{},input=$('#journeyName'),name=(input?input.value:params.name||'').trim(),error=$('#journeyNameErr');
+   if(!name){if(error)error.textContent='Enter a journey name.';return;}
+   if(name.length>80){if(error)error.textContent='Journey names must be 80 characters or fewer.';return;}
+   params.name=name;openEntry({spec:'distance',journeyGroupId:params.groupId,journeyName:name});
+ },
  distRow:el=>{const d=S.dist.find(x=>x.id===el.dataset.id);if(d)sheet(journeySheet(d));},
- journeyAdd:el=>{const d=S.dist.find(x=>x.id===el.dataset.id),spec=el.dataset.s;if(!d||!['fuel','toll'].includes(spec)){toast('Could not open this journey expense','bad');return;}closeL();openEntry({spec:spec,journeyId:d.id,date:d.date,pre:{vehicle:d.vehicle||''}});},
- editDist:el=>{closeL();openEntry({spec:'distance',id:el.dataset.id});},
+ journeyAdd:el=>{const d=S.dist.find(x=>x.id===el.dataset.id),spec=el.dataset.s;if(!d||!['fuel','toll','food','stay'].includes(spec)){toast('Could not open this trip expense','bad');return;}closeL();openEntry({spec:spec,journeyId:d.id,date:d.date,pre:['fuel','toll'].includes(spec)?{vehicle:d.vehicle||''}:{}});},
+ editDist:el=>{const d=S.dist.find(x=>x.id===el.dataset.id);if(!d)return;closeL();openEntry({spec:'distance',id:d.id,journeyGroupId:tripGroupId(d),journeyName:journeyTitle(tripsInJourney(tripGroupId(d)))});},
  recKm:()=>{const mk=S.mon,km=S.dist.filter(d=>d.date.slice(0,7)===mk).reduce((a,d)=>a+d.kmM,0),rate=travelCostPerKm(mk);if(rate==null||!km)return;const est=mul(km,rate);
    ask({title:'Record estimate as an expense?',msg:'This adds '+fmt(est)+' to your travel spending for '+monLabel(mk)+'. It is only an estimate. You can delete it later.',ok:'Record expense',fn:()=>{const dt=mk===curMonth()?today():mk+'-'+pad(new Date(+mk.slice(0,4),+mk.slice(5),0).getDate());S.records.push({id:uid(),ts:Date.now(),cat:'travel',sub:'other',date:dt,title:'Estimated distance cost ('+qtyStr(km)+' km)',amountP:est,notes:'Estimate from cost per km',x:{est:1}});persist();closeL();draw(true);toast('Recorded');}});},
  todaySheet:()=>{let tz='';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(e){}
@@ -222,10 +230,10 @@ Object.assign(A,{
  backup:()=>go('backup'),
  lockTO:el=>{S.lock.timeout=+el.dataset.v;persist();draw(true);},
  deleteCategory:()=>sheet('<h2>Delete a category</h2><p class="sub" style="margin-bottom:8px">Choose a category to delete. Its expense records will be deleted too.</p>'+
-   (S.cats.length?'<div class="list">'+S.cats.map(c=>{const n=S.records.filter(r=>r.cat===c.id).length,d=c.id==='travel'?S.dist.length:0;return '<button class="rec" data-act="deleteCategoryGo" data-id="'+esc(c.id)+'">'+chipOf(c)+'<span class="rt"><b>'+esc(c.name)+'</b><small>'+n+' expense record'+(n===1?'':'s')+(d?' · '+d+' journey'+(d===1?'':'s'):'')+'</small></span></button>';}).join('')+'</div>':'<p class="sub" style="margin-bottom:12px">There are no categories to delete.</p>')+
+   (S.cats.length?'<div class="list">'+S.cats.map(c=>{const n=S.records.filter(r=>r.cat===c.id).length,d=c.id==='travel'?S.dist.length:0;return '<button class="rec" data-act="deleteCategoryGo" data-id="'+esc(c.id)+'">'+chipOf(c)+'<span class="rt"><b>'+esc(c.name)+'</b><small>'+n+' expense record'+(n===1?'':'s')+(d?' · '+d+' trip'+(d===1?'':'s'):'')+'</small></span></button>';}).join('')+'</div>':'<p class="sub" style="margin-bottom:12px">There are no categories to delete.</p>')+
    '<button class="btn block" data-act="closeL">Close</button>'),
  deleteCategoryGo:el=>{const c=catOf(el.dataset.id);if(!c)return;const n=S.records.filter(r=>r.cat===c.id).length,d=c.id==='travel'?S.dist.length:0;
-   const details=[n+' expense record'+(n===1?'':'s'),d+' travel journey'+(d===1?'':'s')].filter((x,i)=>i===0||d>0).join(' and ');
+   const details=[n+' expense record'+(n===1?'':'s'),d+' travel trip'+(d===1?'':'s')].filter((x,i)=>i===0||d>0).join(' and ');
    ask({title:'Delete '+c.name+'?',msg:'This removes the category and '+(n||d?details:'all associated data')+' from this device. This cannot be undone.',ok:'Delete category',danger:true,fn:()=>{S.cats=S.cats.filter(x=>x.id!==c.id);S.records=S.records.filter(r=>r.cat!==c.id);delete S.prices[c.id];if(c.id==='travel')S.dist=[];if(c.id==='mobilebill')S.mobileBills=[];if(UI.cf===c.id)UI.cf='all';persist();closeL();draw(true);toast('Category deleted');}});},
  delCat:()=>{sheet('<h2>Delete a category’s records</h2><p class="sub" style="margin-bottom:8px">The category stays. Only its records are removed.</p><div class="list">'+S.cats.map(c=>{const n=S.records.filter(r=>r.cat===c.id).length+(c.id==='travel'?S.dist.length:0);return '<button class="rec" data-act="delCatGo" data-id="'+esc(c.id)+'"'+(n?'':' disabled style="opacity:.5"')+'>'+chipOf(c)+'<span class="rt"><b>'+esc(c.name)+'</b><small>'+n+' record'+(n===1?'':'s')+'</small></span></button>';}).join('')+'</div><button class="btn block" data-act="closeL">Close</button>');},
  delCatGo:el=>{const c=catOf(el.dataset.id);if(!c)return;ask({title:'Delete all '+c.name+' records?',msg:'Every record in this category is removed from this device. This cannot be undone.',ok:'Delete records',danger:true,fn:()=>{S.records=S.records.filter(r=>r.cat!==c.id);if(c.id==='travel')S.dist=[];persist();closeL();draw(true);toast('Records deleted');}});},

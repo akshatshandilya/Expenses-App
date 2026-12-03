@@ -119,6 +119,7 @@ h1,h2,h3,p{margin:0}
 .rt b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rt small{color:var(--ink2);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .amt{font:700 15.5px var(--fd);font-variant-numeric:tabular-nums;text-align:right;display:flex;flex-direction:column;align-items:flex-end;white-space:nowrap}
+.amt small{font:500 11.5px var(--fb);color:var(--ink2);margin-top:2px}
 .amt.in{color:var(--good)}
 .due{font:700 10.5px var(--fb);font-style:normal;color:var(--warn);background:var(--warnbg);padding:2px 6px;border-radius:6px;margin-top:2px}
 .daylab{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 14px;background:var(--s2);font:600 12px var(--fb);color:var(--ink2);letter-spacing:.04em;border-bottom:1px solid var(--line)}

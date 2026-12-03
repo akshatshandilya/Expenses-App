@@ -1,7 +1,7 @@
 /* @auto-imports */
 import {curMonth,fmtDate,fmtStamp,monLabel} from '../core/dates.js';
 import {fmt,mul,qtyStr,recordFuelQuantityUnit,recordQtyStr,shortFuelQuantityUnit,sumPreciseQty} from '../core/money.js';
-import {counted,recsIn,sum,travelCostPerKm} from '../core/rules.js';
+import {counted,recsIn,sum,travelCostPerKm,tripGroupId,tripLabel,tripsInJourney,journeyTitle,journeyExpenseTotals} from '../core/rules.js';
 import {esc} from '../core/util.js';
 import {S,UI,houseOf,houseRentDir,tenantProfiles,paymentDueLabel} from '../data/state.js';
 import {empty,hd,monNav,recList,stats} from './components.js';
@@ -13,17 +13,25 @@ V.travel=()=>{
   const mk=S.mon,tt=UI.tt;
   const fuel=recsIn(mk,r=>r.cat==='travel'&&r.sub==='fuel'&&counted(r)).sort((x,y)=>x.date<y.date?1:-1);
   const toll=recsIn(mk,r=>r.cat==='travel'&&r.sub==='toll'&&counted(r)).sort((x,y)=>x.date<y.date?1:-1);
+  const food=recsIn(mk,r=>r.cat==='travel'&&r.sub==='food'&&counted(r)).sort((x,y)=>x.date<y.date?1:-1);
+  const stay=recsIn(mk,r=>r.cat==='travel'&&r.sub==='stay'&&counted(r)).sort((x,y)=>x.date<y.date?1:-1);
   const other=recsIn(mk,r=>r.cat==='travel'&&r.sub==='other'&&counted(r));
   const dist=S.dist.filter(d=>d.date.slice(0,7)===mk).sort((x,y)=>x.date<y.date?1:-1);
-  const fS=sum(fuel),tS=sum(toll),oS=sum(other),km=dist.reduce((a,d)=>a+d.kmM,0),actual=fS+tS+oS;
+  const fS=sum(fuel),tS=sum(toll),foodS=sum(food),stayS=sum(stay),oS=sum(other),km=dist.reduce((a,d)=>a+d.kmM,0),actual=fS+tS+foodS+stayS+oS;
   const tc=(k,ico,l,v,c)=>'<button class="tcard" style="--c:'+c+'" data-act="tTab" data-v="'+k+'" aria-pressed="'+(tt===k)+'"><span class="ci" style="--c:'+c+'">'+ic(ico,22)+'</span><b>'+l+'</b><span class="num">'+v+'</span></button>';
   let body='';
   if(tt==='distance'){
     const rate=travelCostPerKm(mk),est=rate!=null&&km?mul(km,rate):0;
-    body=stats([['Distance this month',qtyStr(km)+' km'],['Journeys',String(dist.length)]])+
+    const groups=new Map();
+    dist.forEach(trip=>{const id=tripGroupId(trip);if(!groups.has(id))groups.set(id,[]);groups.get(id).push(trip);});
+    const journeys=Array.from(groups,([id,trips])=>({id,trips,cost:journeyExpenseTotals(trips)}));
+    body=stats([['Distance this month',qtyStr(km)+' km'],['Journeys',String(journeys.length)]])+
      '<div class="note">Distance is a measurement. It is never added to your spending.</div>'+
-     (dist.length?'<div class="list">'+dist.map(d=>'<button class="rec" data-act="distRow" data-id="'+esc(d.id)+'"><span class="ci" style="--c:#4B6CD6">'+ic('pin',20)+'</span><span class="rt"><b>'+esc(d.from||d.to?((d.from||'?')+' → '+(d.to||'?')):(d.purpose||'Journey'))+(d.demo?'<i class="demo">DEMO</i>':'')+'</b><small>'+fmtDate(d.date)+(d.purpose?' · '+esc(d.purpose):'')+'</small>'+(d.ts?'<small class="stamp">Added '+fmtStamp(d.ts)+'</small>':'')+'</span><span class="amt">'+qtyStr(d.kmM)+' km</span></button>').join('')+'</div>':empty('pin','No journeys in '+monLabel(mk),'Add a journey to track kilometres travelled.'))+
-     '<div class="card"><h2>Cost per km estimate</h2>'+(rate!=null?'<div class="kv"><span>Calculated from linked journey expenses</span><b>'+fmt(rate)+' / km</b></div>':'<p class="sub">Add Fuel or Toll to a journey to calculate its cost per km.</p>')+
+     (journeys.length?'<div class="list">'+journeys.map(j=>{
+       const latest=j.trips[0],distance=j.trips.reduce((total,trip)=>total+trip.kmM,0);
+       return '<button class="rec" data-act="journeyOpen" data-id="'+esc(j.id)+'"><span class="ci" style="--c:#4B6CD6">'+ic('pin',20)+'</span><span class="rt"><b>'+esc(journeyTitle(j.trips))+'</b><small>'+j.trips.length+' trip'+(j.trips.length===1?'':'s')+' · Last trip '+fmtDate(latest.date)+'</small></span><span class="amt">'+qtyStr(distance)+' km<small>Trip expenses '+fmt(j.cost.total)+'</small></span></button>';
+     }).join('')+'</div>':empty('pin','No journeys in '+monLabel(mk),'Add a journey to track kilometres travelled.'))+
+     '<div class="card"><h2>Fuel + toll cost per km</h2>'+(rate!=null?'<div class="kv"><span>Calculated from linked Fuel and Toll only</span><b>'+fmt(rate)+' / km</b></div>':'<p class="sub">Add Fuel or Toll to a journey to calculate its cost per km.</p>')+
      (est?'<p class="sub"><b>Estimate: '+fmt(est)+'</b> for '+qtyStr(km)+' km. Not included in your spending.</p><button class="btn soft" style="margin-top:10px" data-act="recKm">Record this estimate as an expense</button>':'')+'</div>'+
      '<div class="cta"><button class="btn pri block" data-act="tAdd" data-s="distance">'+ic('plus',20)+'Add journey</button></div>';
   }else if(tt==='fuel'){
@@ -35,14 +43,50 @@ V.travel=()=>{
      (Object.keys(veh).length?'<div class="card"><h2>By vehicle</h2>'+Object.keys(veh).map(v=>'<div class="kv"><span>'+esc(v)+'</span><span>'+fmt(veh[v])+'</span></div>').join('')+'</div>':'')+
      (fuel.length?recList(fuel):empty('pump','No fuel purchases in '+monLabel(mk),'Add a purchase to see totals here.'))+
      '<div class="cta"><button class="btn pri block" data-act="tAdd" data-s="fuel">'+ic('plus',20)+'Add fuel purchase</button></div>';
+  }else if(tt==='food'){
+    body=stats([['Food spent',fmt(foodS)],['Expenses',String(food.length)]])+
+     (food.length?recList(food):empty('cart','No food expenses in '+monLabel(mk),'Add a food expense to one of your trips.'))+
+     '<div class="cta"><button class="btn pri block" data-act="tAdd" data-s="food">'+ic('plus',20)+'Add food expense</button></div>';
+  }else if(tt==='stay'){
+    body=stats([['Stay expenses',fmt(stayS)],['Expenses',String(stay.length)]])+
+     (stay.length?recList(stay):empty('home','No stay expenses in '+monLabel(mk),'Add a stay expense to one of your trips.'))+
+     '<div class="cta"><button class="btn pri block" data-act="tAdd" data-s="stay">'+ic('plus',20)+'Add stay expense</button></div>';
   }else{
     body=stats([['Toll spent',fmt(tS)],['Transactions',String(toll.length)]])+
      (toll.length?recList(toll):empty('toll','No toll charges in '+monLabel(mk),'Add a toll charge to see totals here.'))+
      '<div class="cta"><button class="btn pri block" data-act="tAdd" data-s="toll">'+ic('plus',20)+'Add toll charge</button></div>';
   }
   return hd('Travel')+monNav()+
-   '<section class="card" aria-label="Travel summary"><div class="eyebrow">Actual travel spending</div><div class="num" style="font-size:32px;margin:4px 0 8px">'+fmt(actual)+'</div><div class="kv"><span>Fuel</span><span>'+fmt(fS)+'</span></div><div class="kv"><span>Toll</span><span>'+fmt(tS)+'</span></div>'+(oS?'<div class="kv"><span>Other travel charges</span><span>'+fmt(oS)+'</span></div>':'')+'<div class="kv"><span>Distance (not spending)</span><span>'+qtyStr(km)+' km</span></div></section>'+
-   '<div class="tabs3">'+tc('distance','pin','Distance',qtyStr(km)+' km','#4B6CD6')+tc('fuel','pump','Fuel',fmt(fS),'#E0762B')+tc('toll','toll','Toll',fmt(tS),'#16A0B0')+'</div>'+body;
+   '<section class="card" aria-label="Travel summary"><div class="eyebrow">Actual travel spending</div><div class="num" style="font-size:32px;margin:4px 0 8px">'+fmt(actual)+'</div><div class="kv"><span>Fuel</span><span>'+fmt(fS)+'</span></div><div class="kv"><span>Toll</span><span>'+fmt(tS)+'</span></div><div class="kv"><span>Food</span><span>'+fmt(foodS)+'</span></div><div class="kv"><span>Stays</span><span>'+fmt(stayS)+'</span></div>'+(oS?'<div class="kv"><span>Other travel charges</span><span>'+fmt(oS)+'</span></div>':'')+'<div class="kv"><span>Distance (not spending)</span><span>'+qtyStr(km)+' km</span></div></section>'+
+   '<div class="tabs3">'+tc('distance','pin','Distance',qtyStr(km)+' km','#4B6CD6')+tc('fuel','pump','Fuel',fmt(fS),'#E0762B')+tc('toll','toll','Toll',fmt(tS),'#16A0B0')+tc('food','cart','Food',fmt(foodS),'#C0558C')+tc('stay','home','Stays',fmt(stayS),'#4C9A52')+'</div>'+body;
+};
+
+V.journey=p=>{
+  const trips=tripsInJourney(p.groupId).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.ts||0)-(a.ts||0));
+  const name=journeyTitle(trips),cost=journeyExpenseTotals(trips),km=trips.reduce((total,trip)=>total+trip.kmM,0);
+  const nameField=trips.length?'':'<div class="fld"><label for="journeyName">Journey name</label><input id="journeyName" type="text" data-d="journeyName" value="'+esc(p.name||'')+'" maxlength="80" autocomplete="off" placeholder="e.g. Weekend trip"><p class="err" id="journeyNameErr" role="alert"></p></div>';
+  const tripRows=trips.map(trip=>{
+    const tripCost=journeyExpenseTotals([trip]).total,detail=[fmtDate(trip.date),trip.purpose].filter(Boolean).join(' · ');
+    return '<button class="rec" data-act="distRow" data-id="'+esc(trip.id)+'"><span class="ci" style="--c:#4B6CD6">'+ic('pin',20)+'</span><span class="rt"><b>'+esc(tripLabel(trip))+'</b><small>'+esc(detail)+'</small></span><span class="amt">'+qtyStr(trip.kmM)+' km<small>Expenses '+fmt(tripCost)+'</small></span></button>';
+  }).join('');
+  return hd(trips.length?esc(name):'New journey')+nameField+
+    (trips.length?stats([['Trips',String(trips.length)],['Total distance',qtyStr(km)+' km'],['Fuel',fmt(cost.fuel)],['Toll',fmt(cost.toll)],['Food',fmt(cost.food)],['Stays',fmt(cost.stay)]])+
+      '<div class="card"><h2>Journey total</h2><div class="kv"><span>Total trip expenses</span><b>'+fmt(cost.total)+'</b></div><p class="sub">Expenses stay linked to each trip and are added to this journey total.</p></div>'+
+      '<h2 style="font:700 17px var(--fd);margin:18px 2px 8px">Trips</h2><div class="list">'+tripRows+'</div>':'<p class="sub" style="margin:0 2px 14px">Give this journey a name, then add one or more trips.</p>')+
+    '<div class="cta"><button class="btn pri block" data-act="journeyAddTrip">'+ic('plus',20)+'Add trip</button></div>';
+};
+
+V.travelTripPick=p=>{
+  const spec=p.spec==='stay'?'stay':'food',label=spec==='stay'?'stay':'food',groups=new Map();
+  S.dist.slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.ts||0)-(a.ts||0)).forEach(trip=>{
+    const id=tripGroupId(trip);if(!groups.has(id))groups.set(id,[]);groups.get(id).push(trip);
+  });
+  const journeys=Array.from(groups,([id,trips])=>'<section><h2 style="font:700 17px var(--fd);margin:18px 2px 8px">'+esc(journeyTitle(trips))+'</h2><div class="list">'+trips.map(trip=>
+    '<button class="rec" data-act="travelExpenseTrip" data-s="'+spec+'" data-id="'+esc(trip.id)+'"><span class="ci" style="--c:#4B6CD6">'+ic('pin',20)+'</span><span class="rt"><b>'+esc(tripLabel(trip))+'</b><small>'+fmtDate(trip.date)+(trip.vehicle?' · '+esc(trip.vehicle):'')+'</small></span><span class="amt">'+qtyStr(trip.kmM)+' km</span></button>'
+  ).join('')+'</div></section>').join('');
+  const addJourney='<button class="btn pri" data-act="tAdd" data-s="distance">'+ic('plus',20)+'Add journey</button>';
+  return hd('Choose a trip')+'<p class="sub" style="margin:0 2px 14px">Choose which trip to attach this '+label+' expense to. It will be included in the journey total.</p>'+
+    (journeys?journeys:empty('pin','No trips yet','Add a journey and its first trip before adding '+label+' expenses.',addJourney));
 };
 
 V.cab=()=>{

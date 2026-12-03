@@ -151,7 +151,17 @@ export function getSpec(p){
       init:()=>({date:defDate(p),route:'',vehicle:'',amount:'',method:'',notes:''}),
       fill:r=>({date:r.date,route:r.party||'',vehicle:(r.x&&r.x.vehicle)||'',amount:rs(r.amountP),method:(r.x&&r.x.method)||'',notes:r.notes||''}),
       build:v=>({cat:'travel',sub:'toll',date:v.date,party:v.route.trim(),amountP:parseMoney(v.amount),notes:v.notes.trim(),x:{vehicle:v.vehicle.trim(),method:v.method}})};
-    case 'distance':return{cat:'travel',store:'dist',title:p.id?'Edit journey':'Add journey',save:'Save journey',
+    case 'food':return{cat:'travel',title:p.id?'Edit food expense':'Add food expense',save:'Save food expense',
+      fields:[{k:'date',t:'date',l:'Date'},{k:'place',t:'text',l:'Restaurant or vendor',opt:1},{k:'amount',t:'money',l:'Food amount',req:1},{k:'notes',t:'area',l:'Notes',opt:1}],
+      init:()=>({date:defDate(p),place:'',amount:'',notes:''}),
+      fill:r=>({date:r.date,place:r.party||'',amount:rs(r.amountP),notes:r.notes||''}),
+      build:v=>({cat:'travel',sub:'food',date:v.date,party:v.place.trim(),amountP:parseMoney(v.amount),notes:v.notes.trim()})};
+    case 'stay':return{cat:'travel',title:p.id?'Edit stay expense':'Add stay expense',save:'Save stay expense',
+      fields:[{k:'date',t:'date',l:'Date'},{k:'place',t:'text',l:'Hotel or accommodation',opt:1},{k:'amount',t:'money',l:'Stay amount',req:1},{k:'notes',t:'area',l:'Notes',opt:1}],
+      init:()=>({date:defDate(p),place:'',amount:'',notes:''}),
+      fill:r=>({date:r.date,place:r.party||'',amount:rs(r.amountP),notes:r.notes||''}),
+      build:v=>({cat:'travel',sub:'stay',date:v.date,party:v.place.trim(),amountP:parseMoney(v.amount),notes:v.notes.trim()})};
+    case 'distance':return{cat:'travel',store:'dist',title:p.id?'Edit trip':p.journeyGroupId?'Add trip':'Add journey',save:p.id||p.journeyGroupId?'Save trip':'Save journey',
       fields:[{k:'date',t:'date',l:'Date'},{k:'from',t:'text',l:'Starting location',opt:1},{k:'to',t:'text',l:'Destination',opt:1},{k:'km',t:'qty',l:'Distance travelled',sfx:'km',req:1},{k:'vehicle',t:'text',l:'Vehicle',ph:'e.g. Car',opt:1},{k:'purpose',t:'area',l:'Purpose or notes',opt:1}],
       init:()=>({date:defDate(p),from:'',to:'',km:'',vehicle:'',purpose:''}),
       fill:r=>({date:r.date,from:r.from||'',to:r.to||'',km:qtyStr(r.kmM),vehicle:r.vehicle||'',purpose:r.purpose||''}),
@@ -311,7 +321,7 @@ export function openEntry(p){
 }
 export function entryFor(c){return c.kind==='groceries'?{spec:'groceries'}:c.kind==='unit'?{spec:'unit',cat:c.id}:c.kind==='bill'?{spec:'bill',cat:c.id}:{spec:'simple',cat:c.id};}
 export function editParams(r){const c=catOf(r.cat)||{};let s='simple';
-  if(r.cat==='water')s='water';else if(r.cat==='travel')s=r.sub==='fuel'?'fuel':r.sub==='toll'?'toll':'simple';
+  if(r.cat==='water')s='water';else if(r.cat==='travel')s=r.sub==='fuel'?'fuel':r.sub==='toll'?'toll':r.sub==='food'?'food':r.sub==='stay'?'stay':'simple';
   else if(r.cat==='mobilebill')s='mobilePayment';
   else if(r.cat==='cab')s='cab';
   else if(c.kind==='unit')s='unit';else if(c.kind==='bill')s='bill';else if(c.kind==='rent')s='rent';else if(c.kind==='groceries')s='groceries';
@@ -448,6 +458,11 @@ export async function saveForm(){
   if(v.date&&sp.fields.some(f=>f.k==='date')&&!validDate(v.date)){return;}
   const base=sp.build(v);
   const old=(sp.store==='dist'?S.dist:sp.store==='houses'?S.houses:sp.store==='mobileBills'?S.mobileBills:S.records).find(x=>x.id===F.id),rec=Object.assign({id:F.id,ts:(old&&old.ts)?old.ts:Date.now()},base);if(old){rec.es=Date.now();if(old.by)rec.by=old.by;}
+  if(sp.store==='dist'){
+    const groupId=F.p.journeyGroupId||(old&&old.journeyGroupId),name=F.p.journeyName||(old&&old.journeyName);
+    if(groupId)rec.journeyGroupId=groupId;
+    if(name)rec.journeyName=name;
+  }
   if(sp.cat==='travel'&&(F.p.journeyId||(old&&old.journeyId)))rec.journeyId=F.p.journeyId||(old&&old.journeyId);
   if(sp.cat==='travel'&&rec.journeyId&&rec.x&&rec.x.vehicle){
     const journey=S.dist.find(d=>d.id===rec.journeyId);

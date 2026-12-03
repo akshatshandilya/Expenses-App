@@ -192,7 +192,7 @@ export function bindEvents(){
     if(onQuickInput(el,e.type))return;
     if(el.id==='rbFile'){if(e.type==='change')onBackupFile(el);return;}
     if(el.dataset.f){onField(el);return;}
-    if(el.dataset.d){DLG[el.dataset.d]=el.value;if(el.dataset.d==='ncn'&&DLG.nc)DLG.nc.name=el.value;if(el.dataset.d==='ncu'&&DLG.nc)DLG.nc.unit=el.value;return;}
+    if(el.dataset.d){DLG[el.dataset.d]=el.value;if(el.dataset.d==='ncn'&&DLG.nc)DLG.nc.name=el.value;if(el.dataset.d==='ncu'&&DLG.nc)DLG.nc.unit=el.value;if(el.dataset.d==='journeyName'){const error=$('#journeyNameErr');if(error)error.textContent='';}return;}
     if(el.dataset.q){UI.q=el.value;const l=$('#explist');if(l)l.innerHTML=expListHtml();return;}
     if(el.dataset.sort){UI.sort=el.value;const l=$('#explist');if(l)l.innerHTML=expListHtml();return;}
     if(el.dataset.lock){if(e.type==='change')toggleLock(el);return;}

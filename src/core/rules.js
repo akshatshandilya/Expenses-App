@@ -9,6 +9,20 @@ export const recsIn=(mk,f)=>S.records.filter(r=>recMonth(r)===mk&&(!f||f(r)));
 export const sum=rs_=>rs_.reduce((a,r)=>a+r.amountP,0);
 export const spent=mk=>sum(recsIn(mk,counted));
 export const catSpent=(mk,id)=>sum(recsIn(mk,r=>r.cat===id&&counted(r)));
+export const tripGroupId=trip=>trip.journeyGroupId||trip.id;
+export const tripLabel=trip=>[trip&&trip.from,trip&&trip.to].filter(Boolean).join(' → ')||(trip&&trip.purpose)||'Trip';
+export function tripsInJourney(groupId){return S.dist.filter(trip=>tripGroupId(trip)===groupId);}
+export function journeyTitle(trips){
+  const named=trips.find(trip=>typeof trip.journeyName==='string'&&trip.journeyName.trim());
+  return named?named.journeyName.trim():tripLabel(trips[0]);
+}
+export function journeyExpenseTotals(trips){
+  const tripIds=new Set(trips.map(trip=>trip.id));
+  const expenses=S.records.filter(record=>record.cat==='travel'&&['fuel','toll','food','stay'].includes(record.sub)&&counted(record)&&tripIds.has(record.journeyId));
+  const fuel=sum(expenses.filter(record=>record.sub==='fuel')),toll=sum(expenses.filter(record=>record.sub==='toll'));
+  const food=sum(expenses.filter(record=>record.sub==='food')),stay=sum(expenses.filter(record=>record.sub==='stay'));
+  return{fuel,toll,food,stay,total:fuel+toll+food+stay};
+}
 export function travelCostPerKm(mk){
   const journeys=S.dist.filter(d=>d.date.slice(0,7)===mk);
   const journeysById=new Map(journeys.map(d=>[d.id,d]));
