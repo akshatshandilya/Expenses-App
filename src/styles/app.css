@@ -276,6 +276,8 @@ input:focus,select:focus,textarea:focus{outline:3px solid color-mix(in srgb,var(
 .sheet h2{font:700 20px var(--fd);margin-bottom:6px}
 .sheet .row2{display:flex;gap:10px;margin-top:16px}
 .sheet .row2>*{flex:1}
+.sheet .journey-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.sheet .journey-actions .btn{min-width:0;padding-inline:4px;font-size:12px}
 .radio{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1.5px solid var(--line);border-radius:16px;margin-bottom:10px;cursor:pointer}
 .radio:has(input:checked){border-color:var(--accent);background:var(--soft)}
 .radio input{margin-top:4px;accent-color:var(--accent);width:20px;height:20px;flex:none}
